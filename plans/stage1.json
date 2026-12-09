@@ -1,0 +1,19 @@
+{
+  "name": "stage1",
+  "stop_at": 2600,
+  "frame_every": 5,
+  "steps": [
+    {"kind": "aim", "at": 5, "x": 400, "y": 210},
+    {"kind": "toggle", "at": 40, "input": "coin1", "count": 4, "frames": 10, "off": 10},
+    {"kind": "toggle", "at": 300, "input": "start1", "count": 60, "frames": 8, "off": 8},
+
+    {"kind": "aim", "at": 1700, "x": 220, "y": 250},
+    {"kind": "toggle", "at": 1750, "input": "trigger", "count": 8, "frames": 5, "off": 20},
+    {"kind": "aim", "at": 1950, "x": 300, "y": 240},
+    {"kind": "toggle", "at": 2000, "input": "trigger", "count": 8, "frames": 5, "off": 20},
+
+    {"kind": "shot", "at": 1200},
+    {"kind": "shot", "at": 1900},
+    {"kind": "shot", "at": 2200}
+  ]
+}

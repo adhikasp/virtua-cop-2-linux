@@ -1,0 +1,7 @@
+out/
+cfg/
+nvram/
+snap/
+roms/*.zip
+__pycache__/
+*.pyc
