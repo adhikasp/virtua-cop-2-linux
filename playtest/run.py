@@ -138,15 +138,43 @@ def main() -> int:
 
     checks = []
 
-    def saw(pattern: re.Pattern[str], label: str) -> int | None:
+    def saw(pattern: re.Pattern[str], label: str, evidence_name: str) -> int | None:
         """First frame whose OCR matches, or None."""
         for frame, png in tagged:
-            text = squash(ocr(png))
-            if pattern.search(text):
+            if pattern.search(squash(ocr(png))):
                 checks.append((True, label, frame, png.name))
+                keep_evidence(png, evidence_name)
                 return frame
         checks.append((False, label, None, ""))
         return None
+
+    evidence: dict[str, Path] = {}
+
+    def keep_evidence(png: Path, name: str) -> None:
+        """Copy a frame that proved something, so the claim has a picture."""
+        dest = out / "evidence" / f"{name}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(png, dest)
+        evidence[name] = dest
+
+    def blue_pixels(png: Path) -> int:
+        """Solid blue pixels, as in the stage-select difficulty labels.
+
+        Used only to tell the stage-select screen from the FILE n title card;
+        it is not evidence of anything on its own.
+        """
+        from PIL import Image
+
+        im = Image.open(png).convert("RGB")
+        w, h = im.size
+        px = im.load()
+        count = 0
+        for y in range(h):
+            for x in range(w):
+                r, g, b = px[x, y]
+                if b > 140 and r < 90 and g < 110:
+                    count += 1
+        return count
 
     def gun_drum(png: Path) -> int:
         """Gold pixels in the revolver drum, bottom-left of the HUD.
@@ -175,32 +203,52 @@ def main() -> int:
         return count
 
     print("\nreading frames back:")
-    credited = saw(re.compile(r"CREDIT\s*[1-9]"), "a coin put a credit on the machine")
-    selected = saw(re.compile(r"STAGE\s+SELECT"), "reached the STAGE SELECT screen")
+    credited = saw(re.compile(r"CREDIT\s*[1-9]"),
+                   "a coin put a credit on the machine", "credit")
+    selected = saw(re.compile(r"STAGE\s+SELECT"),
+                   "reached the STAGE SELECT screen", "stage-select")
 
+    # "Chose a stage" must be the FILE n title card, not the stage-select
+    # screen -- that screen has FILE 1/FILE2/FILE3 column labels, so a loose
+    # match on "FILE n" passes before a stage is picked at all. The card is
+    # distinguished by a full stop after the number and by no STAGE SELECT.
+    # "Chose a stage" has to be the FILE n title card, and OCR alone cannot
+    # separate it from the stage-select screen: that screen's column labels are
+    # styled text tesseract mostly cannot read, so "FILE 1" appears on both.
+    # The labels are solid blue, though, and the title card has none -- so the
+    # card is found by "FILE n" in the text AND no blue left on screen.
     file1 = None
     for frame, png in tagged:
-        if selected and frame < selected:
+        if selected is not None and frame <= selected:
             continue
-        if re.search(r"\bFILE\s*[1-3]\b", squash(ocr(png))):
-            file1 = frame
-            checks.append((True, "chose a stage (FILE n screen)", frame, png.name))
-            break
+        if not re.search(r"\bFILE\s*[1-3]", squash(ocr(png))):
+            continue
+        if blue_pixels(png) > 200:
+            continue
+        file1 = frame
+        checks.append((True, "chose a stage (FILE n title card)", frame, png.name))
+        keep_evidence(png, "file-n")
+        break
     if file1 is None:
-        checks.append((False, "chose a stage (FILE n screen)", None, ""))
+        checks.append((False, "chose a stage (FILE n title card)", None, ""))
 
     # Firing: the drum must fill (so the run really got into gameplay), then
     # lose most of its gold after the trigger is pulled. "Most" rather than
     # "all" because the drum refills on a reload and the last frame caught may
     # be mid-refill.
     if file1 is not None:
+        by_frame = {f: p for f, p in tagged}
         counts = [(f, gun_drum(p)) for f, p in tagged if f >= file1]
         full_frame, full = max(counts, key=lambda c: c[1], default=(0, 0))
-        after = [c for f, c in counts if f > full_frame]
-        lowest = min(after) if after else full
-        fired = full >= 100 and lowest <= full * 0.35
+        after = [(f, c) for f, c in counts if f > full_frame]
+        drained = min(after, key=lambda c: c[1], default=None)
+        fired = full >= 100 and drained is not None and drained[1] <= full * 0.35
         if fired:
             checks.append((True, "shots fired: the revolver drum drained", full_frame, ""))
+            if full_frame in by_frame:
+                keep_evidence(by_frame[full_frame], "drum-full")
+            if drained[0] in by_frame:
+                keep_evidence(by_frame[drained[0]], "drum-drained")
         else:
             checks.append((False, "shots fired: the revolver drum drained", None, ""))
     else:
@@ -213,6 +261,10 @@ def main() -> int:
 
     passed = sum(1 for ok, *_ in checks if ok)
     print(f"\n{passed}/{len(checks)} checks passed")
+    if evidence:
+        print("evidence frames kept in " + str(out / "evidence"))
+        for name, path in sorted(evidence.items()):
+            print(f"  {name}: {path.name}")
 
     if not args.keep:
         for p in frames:

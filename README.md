@@ -109,7 +109,7 @@ ran 2600 frames, dumped 522 of them
 reading frames back:
   [PASS] a coin put a credit on the machine at frame 705
   [PASS] reached the STAGE SELECT screen at frame 715
-  [PASS] chose a stage (FILE n screen) at frame 1470
+  [PASS] chose a stage (FILE n title card) at frame 1515
   [PASS] shots fired: the revolver drum drained at frame 1775
 
 4/4 checks passed
@@ -126,8 +126,15 @@ meaningless for a while.
 |---|---|
 | credit | OCR finds `CREDIT 1` where it previously read `CREDIT 0` |
 | stage select | OCR finds `STAGE SELECT` |
-| stage chosen | OCR finds `FILE 1` |
+| stage chosen | OCR finds `FILE 1` **and** no blue label pixels are left on screen |
 | shots fired | gold pixels in the revolver drum fall from ~325 to 0 |
+
+The stage check is the one place text alone was not enough. The stage-select
+screen draws its difficulty columns as solid blue text that tesseract mostly
+cannot read, so a plain "does the OCR say `FILE 1`" test matched the stage-select
+screen's zoom-in animation and kept a screenshot of it as evidence. Requiring
+`FILE 1` with zero blue-label pixels on the frame picks the real title card
+(3,428 blue pixels on stage select, 0 on the card).
 
 The drum is the HUD's own ammo counter — one gold bullet per round. Counting
 that colour reads the game's counter directly, which is why it is trustworthy
