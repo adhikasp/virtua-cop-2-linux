@@ -53,6 +53,17 @@ Details, including where each file comes from and how to verify it:
 `run.sh` finds MAME for you (`mame` on `PATH`, or `$VC2_MAME`), and starts the
 game with:
 
+> **First thing you will see is not the game.** MAME opens with *"There are
+> known problems with this system: imperfectly emulated features: graphics,
+> sound — press any key to continue"*. That notice is accurate about the Model 2
+> driver, and it waits for you: press any key or click once and the attract
+> screen starts. It is not a hang. (MAME has a `skip_warnings` option in its
+> source, but the Arch build used here does not expose it — passing the flag is
+> a hard `unknown option` error — so `run.sh` prints a reminder instead of
+> pretending the screen is not there.)
+
+Then:
+
 | input | binding |
 |---|---|
 | Aim | mouse |

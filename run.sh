@@ -49,6 +49,16 @@ if (( ${#missing[@]} )); then
 fi
 
 # --- go ---------------------------------------------------------------------
+# MAME opens with "There are known problems with this system: graphics, sound --
+# press any key to continue". That is true of the Model 2 driver, and this build
+# of MAME has no -skip_warnings option to suppress it (checked: not in its
+# option table, so passing the flag is a hard "unknown option" error). It is a
+# one-keypress notice, not a hang: any key or a mouse click dismisses it
+# (handler_messagebox_anykey in MAME's src/frontend/mame/ui/ui.cpp). Say so,
+# because a black window that ignores you looks like a broken launcher.
+echo "starting Virtua Cop 2 -- if MAME shows a \"known problems\" notice," >&2
+echo "press any key or click once to get into the game." >&2
+
 # -window is *not* passed: the cabinet is a light-gun game meant to fill the
 # screen. MAME remembers window state per driver once you change it.
 exec "$mame" vcop2 \
