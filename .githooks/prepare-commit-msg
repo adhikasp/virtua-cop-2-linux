@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# prepare-commit-msg — stamp pi-life commit provenance on commits the agent hooks did not make.
+#
+# scripts/auto_backup.sh (every agent turn) and scripts/weekly_tidy.sh add `Host:`/`Agent:`/
+# `Job:` trailers themselves. This hook covers the other path: a commit made by hand, or by a
+# one-off script, on any of the three machines. It appends whichever trailers are missing, so
+# every commit in the shared history says which box wrote it:
+#
+#   Host: bagong
+#   Agent: human          (claude/opencode when the commit runs inside that agent's shell)
+#
+# Enabled per clone with `git config core.hooksPath .githooks`; scripts/session_start_pull.sh
+# does that automatically on the next session, so no machine needs a manual step.
+# Rules: never touch a message that already carries the trailers (auto-commits, and `--amend`
+# or cherry-pick/revert where source=commit — that provenance belongs to the original commit);
+# never fail the commit (a broken hook must not cost a turn's work).
+set -uo pipefail
+
+MSG_FILE="${1:-}"
+SOURCE="${2:-}"
+[ -n "$MSG_FILE" ] && [ -f "$MSG_FILE" ] || exit 0
+case "$SOURCE" in
+  commit) exit 0 ;;   # amend/cherry-pick/revert: keep the original message's trailers
+esac
+
+REPO="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "$REPO/scripts/commit_meta.sh" ] || exit 0
+. "$REPO/scripts/commit_meta.sh"
+
+BODY="$(cat "$MSG_FILE" 2>/dev/null || true)"
+ADD=""
+printf '%s' "$BODY" | grep -q '^Host: ' || ADD="Host: $(pilife_host)"$'\n'
+printf '%s' "$BODY" | grep -q '^Agent: ' || ADD="${ADD}Agent: $(pilife_agent)"$'\n'
+[ -n "$ADD" ] || exit 0
+
+# A trailer block is the last paragraph, separated from the body by exactly one blank line.
+while [ "${BODY%$'\n'}" != "$BODY" ]; do BODY="${BODY%$'\n'}"; done
+if [ -n "$BODY" ]; then
+  printf '%s\n\n%s' "$BODY" "$ADD" > "$MSG_FILE"
+else
+  printf '%s' "$ADD" > "$MSG_FILE"
+fi
+exit 0
