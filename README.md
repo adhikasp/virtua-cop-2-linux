@@ -15,6 +15,8 @@ light gun and shoot":
 - **`run.sh`** — launch the game full-screen, mouse aiming, cabinet bindings.
 - **`harness/` + `playtest/`** — play the game unattended: scripted input,
   frames dumped to disk, assertions on what those frames actually show.
+- **[`agent/`](agent/README.md)** — a bot that plays the game live, with a small
+  decision model picking which target to shoot first.
 
 The playtest half exists because "it runs" is easy to claim and hard to check.
 Every claim below comes from a run you can repeat with one command.
